@@ -2,7 +2,9 @@ import os
 import tempfile
 import logging
 from openai import OpenAI
-from typing import Optional
+from typing import Optional, Dict
+import uuid
+from datetime import datetime
 
 from dotenv import load_dotenv
 
@@ -20,6 +22,10 @@ class AudioHandler:
 
         self.api_key = api_key
         self.client = OpenAI(api_key=self.api_key)
+        self.audio_store: Dict[str, list] = {}
+        self.audio_metadata: Dict[str, Dict[str, str]] = {}
+        self.audio_folder = os.path.join(os.path.dirname(os.path.dirname(__file__)), "uploaded_audio")
+        os.makedirs(self.audio_folder, exist_ok=True)
 
     def transcribe_audio(self, audio_path: str) -> Optional[str]:
         """Transcribe audio using OpenAI Whisper API
@@ -81,3 +87,54 @@ class AudioHandler:
         except Exception as e:
             logger.error(f"Error transcribing audio bytes: {str(e)}")
             return None
+
+    def store_audio(self, audio_bytes: bytes, original_filename: str, session_id: str) -> str:
+        """Store audio file and return stored filename"""
+        try:
+            if session_id not in self.audio_store:
+                self.audio_store[session_id] = []
+                self.audio_metadata[session_id] = {}
+
+            file_extension = original_filename.split('.')[-1] if '.' in original_filename else 'wav'
+            filename = f"{datetime.now().strftime('%Y%m%d%H%M%S')}_{str(uuid.uuid4())[:8]}.{file_extension}"
+            permanent_path = os.path.join(self.audio_folder, filename)
+
+            with open(permanent_path, "wb") as f:
+                f.write(audio_bytes)
+
+            self.audio_store[session_id].append(permanent_path)
+            self.audio_metadata[session_id][permanent_path] = original_filename
+            return original_filename
+        except Exception as e:
+            logger.error(f"Error storing audio: {str(e)}")
+            return original_filename
+
+    def remove_audio(self, session_id: str, filename: str) -> bool:
+        """Remove an audio file by original filename"""
+        try:
+            if session_id not in self.audio_store:
+                return False
+
+            audio_path_to_remove = None
+            if session_id in self.audio_metadata:
+                for path, original_name in self.audio_metadata[session_id].items():
+                    if original_name == filename:
+                        audio_path_to_remove = path
+                        break
+
+            if audio_path_to_remove and audio_path_to_remove in self.audio_store[session_id]:
+                self.audio_store[session_id].remove(audio_path_to_remove)
+                if session_id in self.audio_metadata:
+                    del self.audio_metadata[session_id][audio_path_to_remove]
+
+                try:
+                    if os.path.exists(audio_path_to_remove):
+                        os.unlink(audio_path_to_remove)
+                except Exception as e:
+                    logger.warning(f"Could not delete audio file {audio_path_to_remove}: {e}")
+
+                return True
+            return False
+        except Exception as e:
+            logger.error(f"Error removing audio: {str(e)}")
+            return False

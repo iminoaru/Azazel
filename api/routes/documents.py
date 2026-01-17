@@ -19,7 +19,7 @@ from api.models.schemas import (
     DocumentUploadResponse, ImageAnalysisRequest, ImageAnalysisResponse,
     RemoveFileRequest, RemoveFileResponse
 )
-from api.core.chain_manager import get_rag_chain
+from api.core.chain_manager import get_rag_chain, get_audio_handler
 from api.core import chain_manager
 
 router = APIRouter()
@@ -120,7 +120,7 @@ async def clear_documents(request: ClearDocumentsRequest):
 @router.post("/remove", response_model=RemoveFileResponse)
 async def remove_file(request: RemoveFileRequest):
     """
-    Remove a specific file (image or document) from a session
+    Remove a specific file (image, document, audio, or text) from a session
     """
     try:
         # Get RAG chain
@@ -139,7 +139,21 @@ async def remove_file(request: RemoveFileRequest):
                 message=f"Image {request.filename} removed successfully"
             )
         
-        # Try to remove as document
+        # Try to remove as audio file
+        audio_handler = get_audio_handler(request.api_key, request.session_id)
+        audio_removed = await asyncio.to_thread(
+            audio_handler.remove_audio,
+            request.session_id,
+            request.filename
+        )
+        
+        if audio_removed:
+            return RemoveFileResponse(
+                success=True,
+                message=f"Audio file {request.filename} removed successfully"
+            )
+        
+        # Try to remove as document (includes text files, PDFs, etc.)
         doc_removed = await asyncio.to_thread(
             rag_chain.document_processor.remove_document,
             request.session_id,

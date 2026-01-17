@@ -8,6 +8,7 @@ import asyncio
 import sys
 import os
 from typing import AsyncGenerator, Optional
+from typing import Union
 import json
 
 # Add parent directory to path to import Bot modules
@@ -21,7 +22,7 @@ from Bot.programming_assistant import ProgrammingAssistant
 from Bot.audio_handler import AudioHandler
 from langchain_openai import ChatOpenAI
 from api.core.config import settings
-from api.core.chain_manager import get_rag_chain, get_search_chain, get_programming_assistant
+from api.core.chain_manager import get_rag_chain, get_search_chain, get_programming_assistant, get_audio_handler
 
 router = APIRouter()
 
@@ -220,25 +221,48 @@ async def execute_code(request: CodeExecutionRequest):
 @router.post("/transcribe")
 async def transcribe_audio(
     audio: UploadFile = File(...),
-    api_key: str = Form(...)
+    api_key: str = Form(...),
+    session_id: Optional[str] = Form(None)
 ):
     """
-    Transcribe audio to text using OpenAI Whisper
+    Transcribe audio to text using OpenAI Whisper and store audio file
     """
     try:
-        # Validate file type
-        allowed_types = ["audio/wav", "audio/mp3", "audio/mpeg", "audio/m4a", "audio/x-m4a"]
-        if audio.content_type not in allowed_types:
-            raise HTTPException(status_code=400, detail="Invalid audio file type. Supported: WAV, MP3, M4A")
+        # Validate file type - check both content_type and filename extension
+        allowed_types = ["audio/wav", "audio/mp3", "audio/mpeg", "audio/m4a", "audio/x-m4a", "audio/webm", "audio/ogg"]
+        file_extension = audio.filename.split('.')[-1].lower() if audio.filename else ""
+        audio_extensions = ["wav", "mp3", "m4a", "webm", "ogg", "flac", "aac"]
+        
+        is_valid_type = (
+            (audio.content_type and audio.content_type in allowed_types) or
+            (file_extension in audio_extensions)
+        )
+        
+        if not is_valid_type:
+            raise HTTPException(
+                status_code=400, 
+                detail=f"Invalid audio file type. Supported: WAV, MP3, M4A, WEBM, OGG. Got: {audio.content_type or 'unknown'}"
+            )
 
-        # Initialize audio handler
-        handler = AudioHandler(api_key)
-
-        # Read audio file bytes
+        # Read audio file bytes first (before creating handler)
         audio_bytes = await audio.read()
+        
+        if not audio_bytes:
+            raise HTTPException(status_code=400, detail="Empty audio file")
 
         # Get file extension
-        file_extension = audio.filename.split('.')[-1].lower()
+        if not file_extension:
+            file_extension = "wav"
+
+        # Get or create audio handler (shared instance)
+        handler = get_audio_handler(api_key, session_id)
+
+        # Store audio file if session_id is provided
+        if session_id:
+            try:
+                handler.store_audio(audio_bytes, audio.filename or "audio.wav", session_id)
+            except Exception as e:
+                logger.warning(f"Failed to store audio file: {str(e)}")
 
         # Transcribe
         transcript = handler.transcribe_audio_bytes(audio_bytes, file_extension)
@@ -251,4 +275,5 @@ async def transcribe_audio(
     except HTTPException:
         raise
     except Exception as e:
+        logger.error(f"Transcription error: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))

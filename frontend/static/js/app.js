@@ -568,6 +568,8 @@ class AzazelApp {
             return;
         }
 
+        const isAudioFile = fileToRemove.type && fileToRemove.type.startsWith('audio/');
+
         try {
             this.setStatus('busy', `Removing ${fileToRemove.name}...`);
             
@@ -583,6 +585,11 @@ class AzazelApp {
                     URL.revokeObjectURL(removed.previewUrl);
                     delete removed.previewUrl;
                 }
+                
+                if (isAudioFile && this.messageInput) {
+                    this.messageInput.value = '';
+                }
+                
                 this.renderUploadedFiles();
                 this.setStatus('ok', 'File removed successfully');
             } else {
@@ -649,6 +656,9 @@ class AzazelApp {
             const formData = new FormData();
             formData.append('audio', file);
             formData.append('api_key', apiKey);
+            if (this.sessionId) {
+                formData.append('session_id', this.sessionId);
+            }
 
             const response = await fetch(`${CONFIG.API_URL}/api/chat/transcribe`, {
                 method: 'POST',

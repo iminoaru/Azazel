@@ -5,10 +5,10 @@
 const CONFIG = {
     // API URL - will be set based on environment
     // For Railway deployment, set BACKEND_URL in HTML or use environment variable
-    API_URL: window.BACKEND_URL || (window.location.hostname === 'localhost'
-        ? 'http://localhost:8000'
-        : 'https://azazel-production.up.railway.app'),  // Railway backend URL
-    
+    // API_URL: window.BACKEND_URL || (window.location.hostname === 'localhost'
+    //     ? 'http://localhost:8000'
+    //     : 'https://azazel-production.up.railway.app'),  // Railway backend URL
+    API_URL: 'http://localhost:8000',
 
     // Default settings
     DEFAULT_MODEL: 'gpt-4o-mini',

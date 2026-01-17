@@ -130,6 +130,7 @@ CRITICAL: You must respond in {language}. All text outside of direct quotes must
                 result = vision_llm.invoke(messages)
             else:
                 # No images, use regular text-only context
+                image_analysis = []
                 context = self._combine_contexts(text_docs, image_analysis)
                 messages = [
                     {"role": "system", "content": self.personality + f"\n\nCRITICAL INSTRUCTION: You must respond in {language}. All text outside of direct quotes must be in {language}."},
