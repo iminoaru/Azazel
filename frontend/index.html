@@ -3,10 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Azazel AI - Advanced AI Assistant</title>
+    <title>Azazel AI Studio</title>
 
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="static/css/app.css">
 
     <!-- Marked.js for Markdown rendering -->
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
@@ -14,325 +13,247 @@
     <!-- Highlight.js for code syntax highlighting -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
-
-    <!-- Custom styles -->
-    <style>
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica', 'Arial', sans-serif;
-        }
-
-        .chat-container {
-            height: calc(100vh - 200px);
-        }
-
-        .message-content pre {
-            background: #1e293b !important;
-            border-radius: 0.5rem;
-            padding: 1rem;
-            overflow-x: auto;
-            margin: 1rem 0;
-        }
-
-        .message-content code {
-            background: #f3f4f6;
-            color: #1f2937;
-            padding: 0.2rem 0.4rem;
-            border-radius: 0.25rem;
-            font-size: 0.875rem;
-        }
-
-        .message-content pre code {
-            background: transparent !important;
-            color: #e2e8f0 !important;
-            padding: 0;
-            display: block;
-        }
-
-        /* Ensure syntax highlighted code is visible */
-        .message-content pre code .hljs {
-            color: #e2e8f0;
-        }
-
-        .message-content pre code .hljs-comment {
-            color: #94a3b8;
-        }
-
-        .message-content pre code .hljs-keyword,
-        .message-content pre code .hljs-selector-tag,
-        .message-content pre code .hljs-built_in {
-            color: #60a5fa;
-        }
-
-        .message-content pre code .hljs-string,
-        .message-content pre code .hljs-title {
-            color: #34d399;
-        }
-
-        .message-content pre code .hljs-number {
-            color: #f472b6;
-        }
-
-        .typing-indicator {
-            display: inline-flex;
-            gap: 0.25rem;
-        }
-
-        .typing-indicator span {
-            width: 0.5rem;
-            height: 0.5rem;
-            background: #9ca3af;
-            border-radius: 50%;
-            animation: bounce 1.4s infinite ease-in-out;
-        }
-
-        .typing-indicator span:nth-child(1) { animation-delay: -0.32s; }
-        .typing-indicator span:nth-child(2) { animation-delay: -0.16s; }
-
-        @keyframes bounce {
-            0%, 80%, 100% { transform: scale(0); }
-            40% { transform: scale(1); }
-        }
-
-        .sidebar {
-            transition: transform 0.3s ease-in-out;
-        }
-
-        @media (max-width: 768px) {
-            .sidebar {
-                position: fixed;
-                transform: translateX(-100%);
-                z-index: 50;
-            }
-
-            .sidebar.open {
-                transform: translateX(0);
-            }
-        }
-
-        .scroll-smooth {
-            scroll-behavior: smooth;
-        }
-    </style>
 </head>
-<body class="bg-gray-50">
-    <!-- Mobile menu button -->
-    <button id="mobile-menu-btn" class="md:hidden fixed top-4 left-4 z-50 bg-white p-2 rounded-lg shadow-lg">
-        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
-        </svg>
-    </button>
-
-    <div class="flex h-screen">
-        <!-- Sidebar -->
-        <div id="sidebar" class="sidebar w-80 bg-white border-r border-gray-200 flex flex-col h-screen">
-            <!-- Logo -->
-            <div class="p-6 border-b border-gray-200">
-                <h1 class="text-2xl font-bold text-gray-900 flex items-center gap-2">
-                    <span class="text-3xl">🤖</span>
-                    Azazel AI
-                </h1>
-                <p class="text-sm text-gray-500 mt-1">Advanced AI Assistant</p>
+<body>
+    <div class="app-shell">
+        <aside id="sidebar" class="sidebar">
+            <div class="sidebar__header">
+                <div class="brand">
+                    <div class="brand__mark">AZ</div>
+                    <div class="brand__text">
+                        <h1>Azazel Studio</h1>
+                        <p>Workspace for multimodal chat</p>
+                    </div>
+                </div>
             </div>
 
-            <!-- New Chat Button -->
-            <div class="p-4">
-                <button id="new-chat-btn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 px-4 rounded-lg transition flex items-center justify-center gap-2">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
-                    </svg>
-                    New Chat
-                </button>
+            <div class="sidebar__body">
+                <button id="new-chat-btn" class="btn btn-primary btn-block">New conversation</button>
+
+                <section class="sidebar-card">
+                    <div class="card__header">
+                        <div>
+                            <p class="card__title">Workspace</p>
+                            <p id="api-key-status" class="card__meta">API key not set</p>
+                        </div>
+                        <button id="api-key-open-btn" class="btn btn-secondary btn-sm" type="button">API key</button>
+                    </div>
+                    <span class="key-pill">Stored locally</span>
+                </section>
+
+                <section class="sidebar-card">
+                    <p class="card__title">Model + language</p>
+                    <div class="field-grid">
+                        <div class="field">
+                            <label for="model-select">Model</label>
+                            <select id="model-select" class="select">
+                                <option value="gpt-4o-mini">GPT-4o Mini</option>
+                                <option value="gpt-4">GPT-4</option>
+                                <option value="gpt-4-turbo">GPT-4 Turbo</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="language-select">Language</label>
+                            <select id="language-select" class="select">
+                                <option value="English">English</option>
+                                <option value="Spanish">Español</option>
+                                <option value="French">Français</option>
+                                <option value="German">Deutsch</option>
+                                <option value="Italian">Italiano</option>
+                                <option value="Portuguese">Português</option>
+                                <option value="Chinese">中文</option>
+                                <option value="Japanese">日本語</option>
+                                <option value="Korean">한국어</option>
+                                <option value="Hindi">हिन्दी</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label for="temperature-slider">Temperature <span id="temp-value" class="range-value">0.7</span></label>
+                        <input
+                            type="range"
+                            id="temperature-slider"
+                            min="0"
+                            max="2"
+                            step="0.1"
+                            value="0.7"
+                            class="range"
+                        />
+                    </div>
+                    <div class="field">
+                        <label for="personality-select">Personality</label>
+                        <select id="personality-select" class="select">
+                            <option value="helpful">Helpful Assistant</option>
+                            <option value="professional">Professional</option>
+                            <option value="friendly">Friendly</option>
+                            <option value="concise">Concise</option>
+                            <option value="creative">Creative</option>
+                            <option value="technical">Technical Expert</option>
+                        </select>
+                    </div>
+                </section>
+
+                <section class="sidebar-card">
+                    <p class="card__title">Modes</p>
+                    <div class="control-row">
+                        <div class="control-text">
+                            <strong>Web search</strong>
+                            <span>Pull fresh sources</span>
+                        </div>
+                        <label class="toggle" for="web-search-toggle">
+                            <input type="checkbox" id="web-search-toggle">
+                            <span class="toggle__track"></span>
+                        </label>
+                    </div>
+                    <div class="control-row">
+                        <div class="control-text">
+                            <strong>Code execution</strong>
+                            <span>Run snippets securely</span>
+                        </div>
+                        <label class="toggle" for="code-execution-toggle">
+                            <input type="checkbox" id="code-execution-toggle">
+                            <span class="toggle__track"></span>
+                        </label>
+                    </div>
+                    <div class="control-row">
+                        <div class="control-text">
+                            <strong>Document mode</strong>
+                            <span>Prefer your uploads</span>
+                        </div>
+                        <label class="toggle" for="document-mode-toggle">
+                            <input type="checkbox" id="document-mode-toggle">
+                            <span class="toggle__track"></span>
+                        </label>
+                    </div>
+                </section>
             </div>
 
-            <!-- Settings -->
-            <div class="flex-1 overflow-y-auto p-4 space-y-4">
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-2">API Key</label>
-                    <input
-                        type="password"
-                        id="api-key-input"
-                        placeholder="sk-..."
-                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    />
-                    <p class="text-xs text-gray-500 mt-1">Enter your OpenAI API key</p>
+            <div class="sidebar__footer">
+                Azazel Studio - Private workspace
+            </div>
+        </aside>
+
+        <main class="chat">
+            <header class="chat__header">
+                <div class="chat__title">
+                    <h2>Conversation</h2>
+                    <span id="status-text" class="status status--ok">Ready to chat</span>
                 </div>
+                
+            </header>
 
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-2">Model</label>
-                    <select id="model-select" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
-                        <option value="gpt-4o-mini">GPT-4o Mini</option>
-                        <option value="gpt-4">GPT-4</option>
-                        <option value="gpt-4-turbo">GPT-4 Turbo</option>
-                    </select>
+            <section id="messages-container" class="chat__messages">
+                <div class="empty-state">
+                    <h3>Start a conversation</h3>
+                    <p>Bring your documents, images, or questions. Azazel will respond with context-aware guidance.</p>
                 </div>
+            </section>
 
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-2">Temperature: <span id="temp-value">0.7</span></label>
-                    <input
-                        type="range"
-                        id="temperature-slider"
-                        min="0"
-                        max="2"
-                        step="0.1"
-                        value="0.7"
-                        class="w-full"
-                    />
-                </div>
-
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-2">Personality</label>
-                    <select id="personality-select" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
-                        <option value="helpful">Helpful Assistant</option>
-                        <option value="professional">Professional</option>
-                        <option value="friendly">Friendly</option>
-                        <option value="concise">Concise</option>
-                        <option value="creative">Creative</option>
-                        <option value="technical">Technical Expert</option>
-                    </select>
-                </div>
-
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-2">Language</label>
-                    <select id="language-select" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
-                        <option value="English">English</option>
-                        <option value="Spanish">Español</option>
-                        <option value="French">Français</option>
-                        <option value="German">Deutsch</option>
-                        <option value="Italian">Italiano</option>
-                        <option value="Portuguese">Português</option>
-                        <option value="Chinese">中文</option>
-                        <option value="Japanese">日本語</option>
-                        <option value="Korean">한국어</option>
-                        <option value="Hindi">हिन्दी</option>
-                    </select>
-                </div>
-
-                <div class="border-t border-gray-200 pt-4">
-                    <h3 class="text-sm font-medium text-gray-700 mb-3">Features</h3>
-
-                    <label class="flex items-center gap-2 mb-2 cursor-pointer">
-                        <input type="checkbox" id="web-search-toggle" class="rounded text-blue-600 focus:ring-2 focus:ring-blue-500">
-                        <span class="text-sm">Web Search</span>
+            <footer class="chat__composer">
+                <div id="document-upload-section" class="composer__attachments">
+                    <label class="tool-btn" for="file-upload">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M12 5v14"/>
+                            <path d="M5 12h14"/>
+                        </svg>
+                        Upload files
                     </label>
-
-                    <label class="flex items-center gap-2 mb-2 cursor-pointer">
-                        <input type="checkbox" id="code-execution-toggle" class="rounded text-blue-600 focus:ring-2 focus:ring-blue-500">
-                        <span class="text-sm">Code Execution</span>
-                    </label>
-
-                    <label class="flex items-center gap-2 cursor-pointer">
-                        <input type="checkbox" id="document-mode-toggle" class="rounded text-blue-600 focus:ring-2 focus:ring-blue-500">
-                        <span class="text-sm">Document Mode</span>
-                    </label>
-                </div>
-
-                <!-- Document Upload -->
-                <div id="document-upload-section" class="border-t border-gray-200 pt-4">
-                    <h3 class="text-sm font-medium text-gray-700 mb-3">Upload Files</h3>
-                    <p class="text-xs text-gray-500 mb-2">Upload documents, images, PDFs for analysis</p>
+                    <button id="image-upload-btn" class="tool-btn" type="button">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="3" y="3" width="18" height="18" rx="2"/>
+                            <circle cx="8.5" cy="8.5" r="1.5"/>
+                            <path d="M21 15l-5-5L5 21"/>
+                        </svg>
+                        Image
+                    </button>
+                    <button id="audio-upload-btn" class="tool-btn" type="button">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M12 2a3 3 0 0 1 3 3v7a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3z"/>
+                            <path d="M19 10a7 7 0 0 1-14 0"/>
+                            <line x1="12" y1="19" x2="12" y2="22"/>
+                            <line x1="8" y1="22" x2="16" y2="22"/>
+                        </svg>
+                        Audio
+                    </button>
                     <input
                         type="file"
                         id="file-upload"
                         multiple
                         accept=".pdf,.docx,.txt,.xlsx,.pptx,.png,.jpg,.jpeg"
-                        class="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                        class="file-input"
                     />
-                    <div id="uploaded-files" class="mt-3 space-y-2"></div>
+                    <input type="file" id="image-file-input" accept="image/*" class="file-input" />
+                    <input type="file" id="audio-file-input" accept="audio/*" class="file-input" />
                 </div>
-            </div>
 
-            <!-- Footer -->
-            <div class="p-4 border-t border-gray-200 text-center text-xs text-gray-500">
-                Built with ❤️ by Azazel AI
-            </div>
-        </div>
+                <div id="uploaded-files" class="file-list"></div>
 
-        <!-- Main Chat Area -->
-        <div class="flex-1 flex flex-col bg-gray-50">
-            <!-- Header -->
-            <div class="bg-white border-b border-gray-200 p-4 flex items-center justify-between">
-                <div>
-                    <h2 class="text-lg font-semibold text-gray-900">Chat</h2>
-                    <p class="text-sm text-gray-500" id="status-text">Ready to chat</p>
+                <div id="attachment-preview" class="attachment hidden">
+                    <div class="attachment__meta">
+                        <span id="attachment-icon"></span>
+                        <span id="attachment-name"></span>
+                    </div>
+                    <button id="remove-attachment-btn" class="icon-button" type="button" aria-label="Remove attachment">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="18" y1="6" x2="6" y2="18"/>
+                            <line x1="6" y1="6" x2="18" y2="18"/>
+                        </svg>
+                    </button>
                 </div>
-                <button id="clear-chat-btn" class="text-gray-500 hover:text-gray-700 p-2 rounded-lg hover:bg-gray-100">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+
+                <div class="composer__input">
+                    <textarea
+                        id="message-input"
+                        placeholder="Message Azazel..."
+                        rows="1"
+                        class="textarea"
+                    ></textarea>
+                    <button id="send-btn" class="btn btn-primary" type="button">
+                        Send
+                    </button>
+                </div>
+                <div class="composer__hint">
+                    Azazel can make mistakes. Validate critical details.
+                </div>
+            </footer>
+        </main>
+    </div>
+
+    <div id="api-key-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="api-key-title">
+        <div class="modal__card">
+            <div class="modal__header">
+                <h3 id="api-key-title">Add your API key</h3>
+                <button id="api-key-cancel-btn" class="icon-button" type="button" aria-label="Close">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"/>
+                        <line x1="6" y1="6" x2="18" y2="18"/>
                     </svg>
                 </button>
             </div>
-
-            <!-- Messages Container -->
-            <div id="messages-container" class="flex-1 overflow-y-auto p-6 space-y-6 scroll-smooth">
-                <!-- Welcome message -->
-                <div class="text-center text-gray-500 mt-20">
-                    <div class="text-6xl mb-4">🤖</div>
-                    <h3 class="text-2xl font-semibold text-gray-900 mb-2">Welcome to Azazel AI</h3>
-                    <p class="text-gray-600">Your advanced AI assistant. How can I help you today?</p>
+            <p class="field__hint">Your key is stored locally and never logged.</p>
+            <div class="field">
+                <label for="api-key-input">OpenAI API key</label>
+                <div class="field__control">
+                    <input
+                        type="password"
+                        id="api-key-input"
+                        placeholder="sk-..."
+                        class="input"
+                    />
+                    <button id="api-key-toggle" class="icon-button" type="button" aria-label="Toggle API key visibility">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/>
+                            <circle cx="12" cy="12" r="3"/>
+                        </svg>
+                    </button>
                 </div>
             </div>
-
-            <!-- Input Area -->
-            <div class="bg-white border-t border-gray-200 p-4">
-                <div class="max-w-4xl mx-auto">
-                    <!-- Attachment Buttons -->
-                    <div class="flex gap-2 mb-2">
-                        <button id="image-upload-btn" class="px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100 rounded-lg flex items-center gap-2 border border-gray-300">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
-                            </svg>
-                            Image
-                        </button>
-                        <button id="audio-upload-btn" class="px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100 rounded-lg flex items-center gap-2 border border-gray-300">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/>
-                            </svg>
-                            Audio
-                        </button>
-                        <input type="file" id="image-file-input" accept="image/*" class="hidden" />
-                        <input type="file" id="audio-file-input" accept="audio/*" class="hidden" />
-                    </div>
-
-                    <!-- Preview area for uploaded image/audio -->
-                    <div id="attachment-preview" class="mb-2 hidden">
-                        <div class="bg-gray-100 rounded-lg p-3 flex items-center justify-between">
-                            <div class="flex items-center gap-2">
-                                <span id="attachment-icon"></span>
-                                <span id="attachment-name" class="text-sm text-gray-700"></span>
-                            </div>
-                            <button id="remove-attachment-btn" class="text-gray-500 hover:text-red-600">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                                </svg>
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="flex gap-3 items-end">
-                        <div class="flex-1 relative">
-                            <textarea
-                                id="message-input"
-                                placeholder="Message Azazel AI..."
-                                rows="1"
-                                class="w-full px-4 py-3 pr-12 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
-                                style="max-height: 200px;"
-                            ></textarea>
-                            <button id="send-btn" class="absolute right-2 bottom-2 p-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:bg-gray-300 disabled:cursor-not-allowed transition">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
-                                </svg>
-                            </button>
-                        </div>
-                    </div>
-                    <p class="text-xs text-gray-500 mt-2 text-center">
-                        Azazel AI can make mistakes. Check important info.
-                    </p>
-                </div>
+            <div class="modal__actions">
+                <button id="api-key-save-btn" class="btn btn-primary btn-sm" type="button">Save key</button>
             </div>
         </div>
     </div>
 
-    <!-- JavaScript -->
     <script src="static/js/config.js"></script>
     <script src="static/js/api-client.js"></script>
     <script src="static/js/app.js"></script>

@@ -251,3 +251,33 @@ class DocumentProcessor:
             del self.vectorstores[session_id]
             return True
         return False
+
+    def remove_document(self, session_id: str, filename: str) -> bool:
+        """Remove documents by source filename - rebuilds vectorstore without that document"""
+        try:
+            if session_id not in self.vectorstores:
+                return False
+
+            vectorstore = self.vectorstores[session_id]
+            
+            # Get all documents from the vectorstore
+            all_docs = vectorstore.similarity_search("", k=10000)
+            
+            # Filter out documents with matching source filename
+            filtered_docs = [
+                doc for doc in all_docs 
+                if doc.metadata.get("source") != filename
+            ]
+            
+            # If no documents remain, delete the vectorstore
+            if not filtered_docs:
+                del self.vectorstores[session_id]
+                return True
+            
+            # Rebuild vectorstore with filtered documents
+            self.vectorstores[session_id] = FAISS.from_documents(filtered_docs, self.embeddings)
+            
+            return True
+        except Exception as e:
+            logger.error(f"Error removing document: {str(e)}")
+            return False

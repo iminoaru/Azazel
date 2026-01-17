@@ -16,6 +16,7 @@ class VisionProcessor:
     def __init__(self, api_key: str):
         self.client = OpenAI(api_key=api_key)
         self.image_store = {}
+        self.image_metadata = {}
         self.image_folder = os.path.join(os.path.dirname(os.path.dirname(__file__)), "uploaded_images")
         os.makedirs(self.image_folder, exist_ok=True)
 
@@ -33,10 +34,11 @@ class VisionProcessor:
         try:
             if session_id not in self.image_store:
                 self.image_store[session_id] = []
+                self.image_metadata[session_id] = {}
 
             # Handle both FastAPI (filename) and Streamlit (name)
-            file_name = getattr(uploaded_file, 'filename', getattr(uploaded_file, 'name', 'image.jpg'))
-            file_extension = file_name.split('.')[-1]
+            original_filename = getattr(uploaded_file, 'filename', getattr(uploaded_file, 'name', 'image.jpg'))
+            file_extension = original_filename.split('.')[-1]
             filename = f"{datetime.now().strftime('%Y%m%d%H%M%S')}_{str(uuid.uuid4())[:8]}.{file_extension}"
             permanent_path = os.path.join(self.image_folder, filename)
 
@@ -52,9 +54,42 @@ class VisionProcessor:
                 f.write(file_content)
 
             self.image_store[session_id].append(permanent_path)
+            self.image_metadata[session_id][permanent_path] = original_filename
             return True
         except Exception as e:
             logger.error(f"Error processing image: {str(e)}")
+            return False
+
+    def remove_image(self, session_id: str, filename: str) -> bool:
+        """Remove an image by original filename"""
+        try:
+            if session_id not in self.image_store:
+                return False
+
+            # Find the image path by original filename
+            image_path_to_remove = None
+            if session_id in self.image_metadata:
+                for path, original_name in self.image_metadata[session_id].items():
+                    if original_name == filename:
+                        image_path_to_remove = path
+                        break
+
+            if image_path_to_remove and image_path_to_remove in self.image_store[session_id]:
+                self.image_store[session_id].remove(image_path_to_remove)
+                if session_id in self.image_metadata:
+                    del self.image_metadata[session_id][image_path_to_remove]
+
+                # Optionally delete the file from disk
+                try:
+                    if os.path.exists(image_path_to_remove):
+                        os.unlink(image_path_to_remove)
+                except Exception as e:
+                    logger.warning(f"Could not delete image file {image_path_to_remove}: {e}")
+
+                return True
+            return False
+        except Exception as e:
+            logger.error(f"Error removing image: {str(e)}")
             return False
 
     def analyze_images(self, session_id: str, query: str) -> List[Dict[str, Any]]:

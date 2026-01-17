@@ -3,6 +3,8 @@ Chat API routes
 """
 from fastapi import APIRouter, HTTPException, BackgroundTasks, UploadFile, File, Form
 from fastapi.responses import StreamingResponse
+from starlette.concurrency import iterate_in_threadpool
+import asyncio
 import sys
 import os
 from typing import AsyncGenerator, Optional
@@ -57,7 +59,7 @@ async def send_message(request: ChatRequest):
         })
 
         # Get response
-        response = assistant.invoke(messages)
+        response = await asyncio.to_thread(assistant.invoke, messages)
 
         return ChatResponse(
             response=response.content,
@@ -93,7 +95,8 @@ async def stream_message(request: StreamChatRequest):
                 should_use_rag = rag_chain.is_relevant_to_documents(request.message, request.session_id)
 
             if should_use_rag:
-                result = rag_chain.answer_question(
+                result = await asyncio.to_thread(
+                    rag_chain.answer_question,
                     question=request.message,
                     session_id=request.session_id,
                     chat_history=chat_history,
@@ -106,7 +109,8 @@ async def stream_message(request: StreamChatRequest):
             # 2. Check if it's a programming question
             prog_assistant = get_programming_assistant(request.api_key)
             if prog_assistant.is_programming_question(request.message):
-                result = prog_assistant.answer_programming_question(
+                result = await asyncio.to_thread(
+                    prog_assistant.answer_programming_question,
                     question=request.message,
                     chat_history=chat_history,
                     language=request.language,
@@ -129,7 +133,8 @@ async def stream_message(request: StreamChatRequest):
                 needs_search = True
             else:
                 # Auto-detect if query needs web search (current events, real-time info, etc.)
-                search_determination = search_chain.determine_search_need_with_llm(
+                search_determination = await asyncio.to_thread(
+                    search_chain.determine_search_need_with_llm,
                     query=request.message,
                     chat_history=chat_history,
                     language=request.language
@@ -137,7 +142,8 @@ async def stream_message(request: StreamChatRequest):
                 needs_search = search_determination.get("search_needed", False)  # Fixed: was "needs_search"
 
             if needs_search:
-                result = search_chain.search_with_web(
+                result = await asyncio.to_thread(
+                    search_chain.search_with_web,
                     query=request.message,
                     chat_history=chat_history,
                     language=request.language
@@ -167,7 +173,7 @@ async def stream_message(request: StreamChatRequest):
                 "content": request.message
             })
 
-            for chunk in assistant.stream(messages):
+            async for chunk in iterate_in_threadpool(assistant.stream(messages)):
                 if chunk.content:
                     yield f"data: {json.dumps({'content': chunk.content})}\n\n"
 

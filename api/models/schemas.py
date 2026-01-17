@@ -64,6 +64,15 @@ class ClearDocumentsResponse(BaseModel):
     success: bool
     message: str
 
+class RemoveFileRequest(BaseModel):
+    session_id: str
+    api_key: str
+    filename: str
+
+class RemoveFileResponse(BaseModel):
+    success: bool
+    message: str
+
 # Search Models
 class SearchRequest(BaseModel):
     query: str

@@ -8,6 +8,7 @@ class AzazelApp {
         this.messages = [];
         this.sessionId = this.generateSessionId();
         this.uploadedFiles = [];
+        this.activeStreamController = null;
 
         // Initialize
         this.initializeElements();
@@ -31,6 +32,12 @@ class AzazelApp {
     initializeElements() {
         // Input elements
         this.apiKeyInput = document.getElementById('api-key-input');
+        this.apiKeyToggle = document.getElementById('api-key-toggle');
+        this.apiKeyModal = document.getElementById('api-key-modal');
+        this.apiKeyOpenBtn = document.getElementById('api-key-open-btn');
+        this.apiKeySaveBtn = document.getElementById('api-key-save-btn');
+        this.apiKeyCancelBtn = document.getElementById('api-key-cancel-btn');
+        this.apiKeyStatus = document.getElementById('api-key-status');
         this.modelSelect = document.getElementById('model-select');
         this.temperatureSlider = document.getElementById('temperature-slider');
         this.tempValue = document.getElementById('temp-value');
@@ -42,7 +49,6 @@ class AzazelApp {
         this.sendBtn = document.getElementById('send-btn');
         this.newChatBtn = document.getElementById('new-chat-btn');
         this.clearChatBtn = document.getElementById('clear-chat-btn');
-        this.mobileMenuBtn = document.getElementById('mobile-menu-btn');
         this.imageUploadBtn = document.getElementById('image-upload-btn');
         this.audioUploadBtn = document.getElementById('audio-upload-btn');
         this.removeAttachmentBtn = document.getElementById('remove-attachment-btn');
@@ -89,6 +95,32 @@ class AzazelApp {
 
         // Settings
         this.apiKeyInput.addEventListener('change', () => this.saveSettings());
+        if (this.apiKeyToggle) {
+            this.apiKeyToggle.addEventListener('click', () => this.toggleApiKeyVisibility());
+        }
+        if (this.apiKeyOpenBtn) {
+            this.apiKeyOpenBtn.addEventListener('click', () => this.openApiKeyModal());
+        }
+        if (this.apiKeySaveBtn) {
+            this.apiKeySaveBtn.addEventListener('click', () => {
+                if (!this.apiKeyInput.value.trim()) {
+                    this.setStatus('error', 'API key required');
+                    return;
+                }
+                this.saveSettings();
+                this.closeApiKeyModal();
+            });
+        }
+        if (this.apiKeyCancelBtn) {
+            this.apiKeyCancelBtn.addEventListener('click', () => this.closeApiKeyModal());
+        }
+        if (this.apiKeyModal) {
+            this.apiKeyModal.addEventListener('click', (event) => {
+                if (event.target === this.apiKeyModal) {
+                    this.closeApiKeyModal();
+                }
+            });
+        }
         this.modelSelect.addEventListener('change', () => this.saveSettings());
         this.temperatureSlider.addEventListener('input', (e) => {
             this.tempValue.textContent = e.target.value;
@@ -98,18 +130,35 @@ class AzazelApp {
         this.languageSelect.addEventListener('change', () => this.saveSettings());
 
         // Buttons
-        this.newChatBtn.addEventListener('click', () => this.newChat());
-        this.clearChatBtn.addEventListener('click', () => this.clearChat());
-        this.mobileMenuBtn.addEventListener('click', () => this.toggleSidebar());
+        if (this.newChatBtn) {
+            this.newChatBtn.addEventListener('click', () => this.newChat());
+        }
+        if (this.clearChatBtn) {
+            this.clearChatBtn.addEventListener('click', () => this.clearChat());
+        }
 
         // Audio/Image upload buttons
-        this.imageUploadBtn.addEventListener('click', () => this.imageFileInput.click());
-        this.audioUploadBtn.addEventListener('click', () => this.audioFileInput.click());
-        this.removeAttachmentBtn.addEventListener('click', () => this.removeAttachment());
+        if (this.imageUploadBtn && this.imageFileInput) {
+            this.imageUploadBtn.addEventListener('click', () => {
+                this.imageFileInput.click();
+            });
+        }
+        if (this.audioUploadBtn && this.audioFileInput) {
+            this.audioUploadBtn.addEventListener('click', () => {
+                this.audioFileInput.click();
+            });
+        }
+        if (this.removeAttachmentBtn) {
+            this.removeAttachmentBtn.addEventListener('click', () => this.removeAttachment());
+        }
 
         // File inputs
-        this.imageFileInput.addEventListener('change', (e) => this.handleImageUpload(e));
-        this.audioFileInput.addEventListener('change', (e) => this.handleAudioUpload(e));
+        if (this.imageFileInput) {
+            this.imageFileInput.addEventListener('change', (e) => this.handleImageUpload(e));
+        }
+        if (this.audioFileInput) {
+            this.audioFileInput.addEventListener('change', (e) => this.handleAudioUpload(e));
+        }
 
         // Document upload is always visible
         // Document mode checkbox now only forces RAG mode when checked
@@ -130,11 +179,17 @@ class AzazelApp {
             this.tempValue.textContent = temperature;
         }
 
+        this.updateApiKeyStatus();
+
         // Load messages
         const savedMessages = localStorage.getItem(CONFIG.STORAGE_KEYS.MESSAGES);
         if (savedMessages) {
             this.messages = JSON.parse(savedMessages);
             this.renderMessages();
+        }
+
+        if (!apiKey) {
+            this.openApiKeyModal();
         }
     }
 
@@ -142,6 +197,45 @@ class AzazelApp {
         localStorage.setItem(CONFIG.STORAGE_KEYS.API_KEY, this.apiKeyInput.value);
         localStorage.setItem(CONFIG.STORAGE_KEYS.MODEL, this.modelSelect.value);
         localStorage.setItem(CONFIG.STORAGE_KEYS.TEMPERATURE, this.temperatureSlider.value);
+        this.updateApiKeyStatus();
+    }
+
+    updateApiKeyStatus() {
+        if (!this.apiKeyStatus) return;
+        const apiKey = this.apiKeyInput.value.trim();
+        if (apiKey) {
+            const tail = apiKey.slice(-4);
+            this.apiKeyStatus.textContent = `API key connected (**** ${tail})`;
+        } else {
+            this.apiKeyStatus.textContent = 'API key not set';
+        }
+    }
+
+    openApiKeyModal() {
+        if (!this.apiKeyModal) return;
+        this.apiKeyModal.classList.remove('hidden');
+        this.apiKeyInput.focus();
+    }
+
+    closeApiKeyModal() {
+        if (!this.apiKeyModal) return;
+        this.apiKeyModal.classList.add('hidden');
+    }
+
+    getApiKey() {
+        const apiKey = this.apiKeyInput.value.trim();
+        if (!apiKey) {
+            this.setStatus('error', 'API key required');
+            this.openApiKeyModal();
+            return null;
+        }
+        return apiKey;
+    }
+
+    toggleApiKeyVisibility() {
+        const isHidden = this.apiKeyInput.type === 'password';
+        this.apiKeyInput.type = isHidden ? 'text' : 'password';
+        this.apiKeyToggle.setAttribute('aria-pressed', String(isHidden));
     }
 
     saveMessages() {
@@ -152,16 +246,27 @@ class AzazelApp {
         return 'session_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
     }
 
+    setStatus(state, text) {
+        this.statusText.textContent = text;
+        this.statusText.classList.remove('status--ok', 'status--busy', 'status--error');
+        if (state) {
+            this.statusText.classList.add(`status--${state}`);
+        }
+    }
+
+    abortActiveStream() {
+        if (this.activeStreamController) {
+            this.activeStreamController.abort();
+            this.activeStreamController = null;
+        }
+    }
+
     async checkAPIHealth() {
         const healthy = await this.apiClient.healthCheck();
         if (healthy) {
-            this.statusText.textContent = 'Ready to chat';
-            this.statusText.classList.remove('text-red-500');
-            this.statusText.classList.add('text-green-500');
+            this.setStatus('ok', 'Ready to chat');
         } else {
-            this.statusText.textContent = 'API offline';
-            this.statusText.classList.remove('text-green-500');
-            this.statusText.classList.add('text-red-500');
+            this.setStatus('error', 'API offline');
         }
     }
 
@@ -173,11 +278,14 @@ class AzazelApp {
         const message = this.messageInput.value.trim();
         if (!message) return;
 
-        const apiKey = this.apiKeyInput.value.trim();
+        const apiKey = this.getApiKey();
         if (!apiKey) {
-            alert('Please enter your OpenAI API key');
             return;
         }
+
+        this.abortActiveStream();
+        const streamController = new AbortController();
+        this.activeStreamController = streamController;
 
         // Clear input
         this.messageInput.value = '';
@@ -188,12 +296,12 @@ class AzazelApp {
 
         // Disable send button
         this.sendBtn.disabled = true;
-        this.statusText.textContent = 'Thinking...';
+        this.setStatus('busy', 'Thinking...');
+        let hadError = false;
+        let messageElement = null;
+        let receivedChunk = false;
 
         try {
-            // Create typing indicator
-            const typingId = this.addTypingIndicator();
-
             // Always use smart backend routing via streaming endpoint
             const chatHistory = this.messages.map(m => ({
                 role: m.role,
@@ -201,7 +309,8 @@ class AzazelApp {
             }));
 
             let assistantMessage = '';
-            const messageElement = this.addMessage('assistant', '');
+            messageElement = this.addMessage('assistant', '');
+            this.setMessageTyping(messageElement, true);
 
             // Get checkbox states - these tell backend to FORCE certain modes
             const forceWebSearch = this.webSearchToggle.checked;
@@ -212,20 +321,42 @@ class AzazelApp {
                 language: this.getLanguage(),
                 personality: this.getPersonalityPrompt(),
                 forceWebSearch: forceWebSearch,
-                forceDocumentMode: forceDocumentMode
+                forceDocumentMode: forceDocumentMode,
+                signal: streamController.signal
             })) {
+                if (!receivedChunk) {
+                    this.setMessageTyping(messageElement, false);
+                    receivedChunk = true;
+                }
                 assistantMessage += chunk;
                 this.updateMessage(messageElement, assistantMessage);
             }
-
-            this.removeTypingIndicator(typingId);
+            this.setMessageTyping(messageElement, false);
 
         } catch (error) {
-            console.error('Error:', error);
-            this.addMessage('assistant', `Error: ${error.message}`);
+            if (error.name === 'AbortError') {
+                if (messageElement && !receivedChunk) {
+                    messageElement.remove();
+                    if (this.messages.length && this.messages[this.messages.length - 1].role === 'assistant') {
+                        this.messages.pop();
+                    }
+                }
+                this.setStatus('ok', 'Ready to chat');
+            } else {
+                console.error('Error:', error);
+                this.addMessage('assistant', `Error: ${error.message}`);
+                hadError = true;
+                this.setStatus('error', 'Request failed');
+            }
+        } finally {
+            if (this.activeStreamController === streamController) {
+                this.activeStreamController = null;
+            }
         }
 
-        this.statusText.textContent = 'Ready to chat';
+        if (!hadError) {
+            this.setStatus('ok', 'Ready to chat');
+        }
         this.sendBtn.disabled = false;
         this.saveMessages();
         this.scrollToBottom();
@@ -235,22 +366,19 @@ class AzazelApp {
         const message = { role, content, timestamp: new Date().toISOString() };
         this.messages.push(message);
 
+        const emptyState = this.messagesContainer.querySelector('.empty-state');
+        if (emptyState) {
+            emptyState.remove();
+        }
+
         const messageDiv = document.createElement('div');
-        messageDiv.className = `flex ${role === 'user' ? 'justify-end' : 'justify-start'}`;
+        messageDiv.className = `message message--${role}`;
 
         const contentDiv = document.createElement('div');
-        contentDiv.className = `max-w-3xl ${role === 'user' ? 'bg-blue-600 text-white' : 'bg-white text-gray-900'} rounded-2xl px-6 py-4 shadow-sm`;
-
-        const headerDiv = document.createElement('div');
-        headerDiv.className = 'flex items-center gap-2 mb-2';
-
-        const icon = document.createElement('div');
-        icon.className = 'font-semibold';
-        icon.textContent = role === 'user' ? '👤 You' : '🤖 Azazel';
-        headerDiv.appendChild(icon);
+        contentDiv.className = 'message__bubble';
 
         const messageContent = document.createElement('div');
-        messageContent.className = 'message-content prose prose-sm max-w-none';
+        messageContent.className = 'message-content';
         messageContent.innerHTML = marked.parse(content);
 
         // Highlight code blocks
@@ -258,7 +386,6 @@ class AzazelApp {
             hljs.highlightElement(block);
         });
 
-        contentDiv.appendChild(headerDiv);
         contentDiv.appendChild(messageContent);
         messageDiv.appendChild(contentDiv);
 
@@ -266,6 +393,20 @@ class AzazelApp {
         this.scrollToBottom();
 
         return messageDiv;
+    }
+
+    setMessageTyping(messageElement, isTyping) {
+        if (!messageElement) return;
+        const messageContent = messageElement.querySelector('.message-content');
+        if (!messageContent) return;
+
+        if (isTyping) {
+            messageElement.classList.add('message--typing');
+            messageContent.innerHTML = '<div class="typing-indicator"><span></span><span></span><span></span></div>';
+            return;
+        }
+
+        messageElement.classList.remove('message--typing');
     }
 
     updateMessage(messageElement, content) {
@@ -284,10 +425,10 @@ class AzazelApp {
         const id = 'typing-' + Date.now();
         const messageDiv = document.createElement('div');
         messageDiv.id = id;
-        messageDiv.className = 'flex justify-start';
+        messageDiv.className = 'message message--assistant message--typing';
 
         const contentDiv = document.createElement('div');
-        contentDiv.className = 'bg-white rounded-2xl px-6 py-4 shadow-sm';
+        contentDiv.className = 'message__bubble';
 
         const typingDiv = document.createElement('div');
         typingDiv.className = 'typing-indicator';
@@ -310,6 +451,16 @@ class AzazelApp {
 
     renderMessages() {
         this.messagesContainer.innerHTML = '';
+        if (this.messages.length === 0) {
+            this.messagesContainer.innerHTML = `
+                <div class="empty-state">
+                    <h3>Start a conversation</h3>
+                    <p>Bring your documents, images, or questions. Azazel will respond with context-aware guidance.</p>
+                </div>
+            `;
+            return;
+        }
+
         this.messages.forEach(msg => {
             this.addMessage(msg.role, msg.content);
         });
@@ -323,27 +474,25 @@ class AzazelApp {
     clearChat() {
         this.messages = [];
         this.messagesContainer.innerHTML = `
-            <div class="text-center text-gray-500 mt-20">
-                <div class="text-6xl mb-4">🤖</div>
-                <h3 class="text-2xl font-semibold text-gray-900 mb-2">Welcome to Azazel AI</h3>
-                <p class="text-gray-600">Your advanced AI assistant. How can I help you today?</p>
+            <div class="empty-state">
+                <h3>Start a conversation</h3>
+                <p>Bring your documents, images, or questions. Azazel will respond with context-aware guidance.</p>
             </div>
         `;
         this.saveMessages();
     }
 
     async handleFileUpload(event) {
+        this.abortActiveStream();
         const files = Array.from(event.target.files);
-        const apiKey = this.apiKeyInput.value.trim();
-
+        const apiKey = this.getApiKey();
         if (!apiKey) {
-            alert('Please enter your OpenAI API key first');
             return;
         }
 
         for (const file of files) {
             try {
-                this.statusText.textContent = `Uploading ${file.name}...`;
+                this.setStatus('busy', `Uploading ${file.name}...`);
                 const response = await this.apiClient.uploadDocument(file, this.sessionId, apiKey);
 
                 if (response.success) {
@@ -353,10 +502,11 @@ class AzazelApp {
             } catch (error) {
                 console.error('Upload error:', error);
                 alert(`Failed to upload ${file.name}: ${error.message}`);
+                this.setStatus('error', `Upload failed: ${file.name}`);
             }
         }
 
-        this.statusText.textContent = 'Ready to chat';
+        this.setStatus('ok', 'Ready to chat');
         event.target.value = ''; // Reset file input
     }
 
@@ -365,26 +515,83 @@ class AzazelApp {
 
         this.uploadedFiles.forEach((file, index) => {
             const fileDiv = document.createElement('div');
-            fileDiv.className = 'flex items-center justify-between bg-gray-100 px-3 py-2 rounded-lg';
+            fileDiv.className = 'file-pill';
+
+            const infoDiv = document.createElement('div');
+            infoDiv.className = 'file-info';
+
+            if (file.type && file.type.startsWith('image/')) {
+                if (!file.previewUrl) {
+                    file.previewUrl = URL.createObjectURL(file);
+                }
+                const thumb = document.createElement('img');
+                thumb.className = 'file-thumb';
+                thumb.src = file.previewUrl;
+                thumb.alt = file.name;
+                infoDiv.appendChild(thumb);
+                fileDiv.classList.add('file-pill--image');
+            } else {
+                const icon = document.createElement('span');
+                icon.className = 'file-icon';
+                if (file.type && file.type.startsWith('audio/')) {
+                    icon.textContent = 'AUDIO';
+                } else if (file.type && file.type.includes('pdf')) {
+                    icon.textContent = 'PDF';
+                } else {
+                    const extension = file.name.split('.').pop();
+                    icon.textContent = extension ? extension.toUpperCase() : 'FILE';
+                }
+                infoDiv.appendChild(icon);
+            }
 
             const fileName = document.createElement('span');
-            fileName.className = 'text-sm text-gray-700 truncate';
+            fileName.className = 'file-name';
             fileName.textContent = file.name;
+            infoDiv.appendChild(fileName);
 
             const removeBtn = document.createElement('button');
-            removeBtn.className = 'text-red-500 hover:text-red-700';
             removeBtn.innerHTML = '×';
             removeBtn.onclick = () => this.removeFile(index);
 
-            fileDiv.appendChild(fileName);
+            fileDiv.appendChild(infoDiv);
             fileDiv.appendChild(removeBtn);
             this.uploadedFilesDiv.appendChild(fileDiv);
         });
     }
 
-    removeFile(index) {
-        this.uploadedFiles.splice(index, 1);
-        this.renderUploadedFiles();
+    async removeFile(index) {
+        const fileToRemove = this.uploadedFiles[index];
+        if (!fileToRemove) return;
+
+        const apiKey = this.getApiKey();
+        if (!apiKey) {
+            return;
+        }
+
+        try {
+            this.setStatus('busy', `Removing ${fileToRemove.name}...`);
+            
+            const response = await this.apiClient.removeFile(
+                fileToRemove.name,
+                this.sessionId,
+                apiKey
+            );
+
+            if (response.success) {
+                const [removed] = this.uploadedFiles.splice(index, 1);
+                if (removed && removed.previewUrl) {
+                    URL.revokeObjectURL(removed.previewUrl);
+                    delete removed.previewUrl;
+                }
+                this.renderUploadedFiles();
+                this.setStatus('ok', 'File removed successfully');
+            } else {
+                this.setStatus('error', response.message || 'Failed to remove file');
+            }
+        } catch (error) {
+            console.error('Remove file error:', error);
+            this.setStatus('error', `Failed to remove file: ${error.message}`);
+        }
     }
 
     scrollToBottom() {
@@ -395,17 +602,17 @@ class AzazelApp {
 
     // Audio/Image upload handlers
     async handleImageUpload(event) {
+        this.abortActiveStream();
         const file = event.target.files[0];
         if (!file) return;
 
-        const apiKey = this.apiKeyInput.value.trim();
+        const apiKey = this.getApiKey();
         if (!apiKey) {
-            alert('Please enter your OpenAI API key first');
             return;
         }
 
         try {
-            this.statusText.textContent = `Uploading image ${file.name}...`;
+            this.setStatus('busy', `Uploading image ${file.name}...`);
 
             // Upload image to server immediately (same as document upload)
             const response = await this.apiClient.uploadDocument(file, this.sessionId, apiKey);
@@ -413,28 +620,28 @@ class AzazelApp {
             if (response.success) {
                 this.uploadedFiles.push(file);
                 this.renderUploadedFiles();
-                this.statusText.textContent = 'Image uploaded successfully';
+                this.setStatus('ok', 'Image uploaded successfully');
             }
         } catch (error) {
             console.error('Image upload error:', error);
             alert(`Failed to upload image: ${error.message}`);
-            this.statusText.textContent = 'Ready to chat';
+            this.setStatus('error', 'Image upload failed');
         }
 
         event.target.value = ''; // Reset input
     }
 
     async handleAudioUpload(event) {
+        this.abortActiveStream();
         const file = event.target.files[0];
         if (!file) return;
 
         // Show loading state
-        this.statusText.textContent = 'Transcribing audio...';
+        this.setStatus('busy', 'Transcribing audio...');
 
         try {
-            const apiKey = this.apiKeyInput.value;
+            const apiKey = this.getApiKey();
             if (!apiKey) {
-                alert('Please enter your OpenAI API key first');
                 return;
             }
 
@@ -456,12 +663,14 @@ class AzazelApp {
 
             // Set the transcribed text as the message
             this.messageInput.value = result.transcript;
-            this.statusText.textContent = 'Audio transcribed successfully';
+            this.uploadedFiles.push(file);
+            this.renderUploadedFiles();
+            this.setStatus('ok', 'Audio transcribed successfully');
 
         } catch (error) {
             console.error('Audio transcription error:', error);
             alert('Failed to transcribe audio: ' + error.message);
-            this.statusText.textContent = 'Ready to chat';
+            this.setStatus('error', 'Audio transcription failed');
         }
 
         event.target.value = ''; // Reset input

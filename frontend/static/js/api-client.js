@@ -43,6 +43,7 @@ class AzazelAPIClient {
             headers: {
                 'Content-Type': 'application/json',
             },
+            signal: options.signal,
             body: JSON.stringify({
                 message,
                 session_id: sessionId,
@@ -178,6 +179,30 @@ class AzazelAPIClient {
 
         if (!response.ok) {
             throw new Error(`API error: ${response.statusText}`);
+        }
+
+        return await response.json();
+    }
+
+    /**
+     * Remove a specific file
+     */
+    async removeFile(filename, sessionId, apiKey) {
+        const response = await fetch(`${this.baseURL}${CONFIG.ENDPOINTS.DOCUMENT_REMOVE}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                filename: filename,
+                session_id: sessionId,
+                api_key: apiKey,
+            }),
+        });
+
+        if (!response.ok) {
+            const errorData = await response.json().catch(() => ({ detail: response.statusText }));
+            throw new Error(`API error: ${errorData.detail || response.statusText}`);
         }
 
         return await response.json();

@@ -66,19 +66,74 @@ class RAGChain:
     def answer_question(self, question: str, session_id: str, chat_history: List[Dict[str, str]], language: str = "English") -> Dict[str, Any]:
         """Generate answer with combined context"""
         try:
-            image_analysis = self.document_processor.vision_processor.analyze_images(session_id, question)
             text_docs = self.document_processor.query_documents(question, session_id)
-            context = self._combine_contexts(text_docs, image_analysis)
+            
+            # Check if we have images to include directly in the vision model
+            has_images = (session_id in self.document_processor.vision_processor.image_store and 
+                         len(self.document_processor.vision_processor.image_store[session_id]) > 0)
             
             formatted_history = "\n".join(
                 f"{msg['role']}: {msg['message']}" 
                 for msg in chat_history[-7:]
             )
 
-            # Use direct LLM invocation instead of LLMChain
-            messages = [
-                {"role": "system", "content": self.personality + f"\n\nCRITICAL INSTRUCTION: You must respond in {language}. All text outside of direct quotes must be in {language}."},
-                {"role": "user", "content": f"""
+            # If we have images, use vision model with images directly
+            if has_images:
+                image_paths = self.document_processor.vision_processor.image_store[session_id]
+                context_text = self._combine_contexts(text_docs, [])
+                
+                # Build messages with images
+                content = [
+                    {"type": "text", "text": f"""
+You are an AI assistant that answers questions using documents and images.
+
+Available Context from Documents:
+---------------------
+{context_text if context_text else "No document context available."}
+---------------------
+
+Previous conversation:
+---------------------
+{formatted_history}
+---------------------
+
+Answer the question: {question}
+
+When answering, analyze the images provided and consider information from ALL available documents. 
+If multiple documents are referenced, synthesize information across them. 
+Mention document names when appropriate to clarify sources.
+
+CRITICAL: You must respond in {language}. All text outside of direct quotes must be in {language}.
+                    """}
+                ]
+                
+                for img_path in image_paths:
+                    encoded = self.document_processor.vision_processor.encode_image(img_path)
+                    if encoded:
+                        content.append({
+                            "type": "image_url",
+                            "image_url": {"url": f"data:image/jpeg;base64,{encoded}"}
+                        })
+                
+                messages = [
+                    {"role": "system", "content": self.personality + f"\n\nCRITICAL INSTRUCTION: You must respond in {language}. All text outside of direct quotes must be in {language}."},
+                    {"role": "user", "content": content}
+                ]
+                
+                # Use vision-capable model
+                from langchain_openai import ChatOpenAI
+                vision_llm = ChatOpenAI(
+                    model="gpt-4o-mini",
+                    openai_api_key=self.api_key,
+                    temperature=0.5
+                )
+                result = vision_llm.invoke(messages)
+            else:
+                # No images, use regular text-only context
+                context = self._combine_contexts(text_docs, image_analysis)
+                messages = [
+                    {"role": "system", "content": self.personality + f"\n\nCRITICAL INSTRUCTION: You must respond in {language}. All text outside of direct quotes must be in {language}."},
+                    {"role": "user", "content": f"""
             You are an AI assistant that answers questions using documents and images.
 
             Available Context (which may include multiple documents and images):
@@ -98,14 +153,13 @@ class RAGChain:
 
             Remember to respond in {language}.
                 """}
-            ]
-
-            result = self.llm.invoke(messages)
+                ]
+                result = self.llm.invoke(messages)
 
             return {
                 "answer": result.content,
                 "sources": text_docs,
-                "image_analysis": image_analysis
+                "image_analysis": [{"type": "image_analysis", "content": "Images were analyzed directly in the response"} if has_images else {}]
             }
         except Exception as e:
             error_message = str(e)

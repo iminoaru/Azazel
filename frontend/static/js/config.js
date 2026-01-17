@@ -8,6 +8,7 @@ const CONFIG = {
     API_URL: window.BACKEND_URL || (window.location.hostname === 'localhost'
         ? 'http://localhost:8000'
         : 'https://azazel-production.up.railway.app'),  // Railway backend URL
+    
 
     // Default settings
     DEFAULT_MODEL: 'gpt-4o-mini',
@@ -21,6 +22,7 @@ const CONFIG = {
         DOCUMENT_UPLOAD: '/api/documents/upload',
         DOCUMENT_QUERY: '/api/documents/query',
         DOCUMENT_CLEAR: '/api/documents/clear',
+        DOCUMENT_REMOVE: '/api/documents/remove',
         SEARCH_WEB: '/api/search/web',
         SEARCH_DETERMINE: '/api/search/determine-need',
         SESSION_CREATE: '/api/sessions/create',

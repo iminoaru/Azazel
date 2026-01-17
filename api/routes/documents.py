@@ -2,9 +2,13 @@
 Document processing API routes
 """
 from fastapi import APIRouter, HTTPException, UploadFile, File, Form
+import asyncio
 import sys
 import os
+import logging
 from typing import List
+
+logger = logging.getLogger(__name__)
 
 # Add parent directory to path
 sys.path.append(os.path.join(os.path.dirname(__file__), '../../'))
@@ -12,7 +16,8 @@ sys.path.append(os.path.join(os.path.dirname(__file__), '../../'))
 from api.models.schemas import (
     DocumentQueryRequest, DocumentQueryResponse,
     ClearDocumentsRequest, ClearDocumentsResponse,
-    DocumentUploadResponse, ImageAnalysisRequest, ImageAnalysisResponse
+    DocumentUploadResponse, ImageAnalysisRequest, ImageAnalysisResponse,
+    RemoveFileRequest, RemoveFileResponse
 )
 from api.core.chain_manager import get_rag_chain
 from api.core import chain_manager
@@ -52,7 +57,7 @@ async def upload_document(
         wrapped_file = FileWrapper(file_content, file.filename, file.content_type)
 
         # Process the file
-        success = rag_chain.process_file(wrapped_file, session_id)
+        success = await asyncio.to_thread(rag_chain.process_file, wrapped_file, session_id)
 
         if success:
             return DocumentUploadResponse(
@@ -112,6 +117,53 @@ async def clear_documents(request: ClearDocumentsRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+@router.post("/remove", response_model=RemoveFileResponse)
+async def remove_file(request: RemoveFileRequest):
+    """
+    Remove a specific file (image or document) from a session
+    """
+    try:
+        # Get RAG chain
+        rag_chain = get_rag_chain(request.api_key, request.session_id)
+        
+        # Try to remove as image first
+        image_removed = await asyncio.to_thread(
+            rag_chain.document_processor.vision_processor.remove_image,
+            request.session_id,
+            request.filename
+        )
+        
+        if image_removed:
+            return RemoveFileResponse(
+                success=True,
+                message=f"Image {request.filename} removed successfully"
+            )
+        
+        # Try to remove as document
+        doc_removed = await asyncio.to_thread(
+            rag_chain.document_processor.remove_document,
+            request.session_id,
+            request.filename
+        )
+        
+        if doc_removed:
+            return RemoveFileResponse(
+                success=True,
+                message=f"Document {request.filename} removed successfully"
+            )
+        
+        # File not found - return 404
+        raise HTTPException(
+            status_code=404,
+            detail=f"File {request.filename} not found for session {request.session_id}"
+        )
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error removing file: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
 @router.post("/analyze-images", response_model=ImageAnalysisResponse)
 async def analyze_images(request: ImageAnalysisRequest):
     """
@@ -122,9 +174,10 @@ async def analyze_images(request: ImageAnalysisRequest):
         rag_chain = get_rag_chain(request.api_key, request.session_id)
 
         # Analyze images
-        analysis = rag_chain.document_processor.vision_processor.analyze_images(
-            session_id=request.session_id,
-            query=request.query
+        analysis = await asyncio.to_thread(
+            rag_chain.document_processor.vision_processor.analyze_images,
+            request.session_id,
+            request.query
         )
 
         return ImageAnalysisResponse(
